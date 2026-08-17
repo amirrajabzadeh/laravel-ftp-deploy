@@ -1,0 +1,34 @@
+{
+  "$comment": "این فایل نمونه است — مقادیر FTP را در deploy.config.json (git-ignored) وارد کنید",
+  "ftp": {
+    "host": "",
+    "port": 21,
+    "user": "",
+    "password": "",
+    "secure": true
+  },
+  "remote": {
+    "root": "/arak",
+    "public": "/arak.svcyar.ir"
+  },
+  "local": {
+    "publicDir": "public"
+  },
+  "build": {
+    "command": "npm run build",
+    "skip": false
+  },
+  "exclude": [
+    "node_modules/**",
+    "vendor/**",
+    "storage/logs/**",
+    "storage/framework/**",
+    "tests/**",
+    "*.map",
+    "docs/**"
+  ],
+  "versionFile": {
+    "path": "config/app_version.php",
+    "format": "1.0.{commitCount}"
+  }
+}

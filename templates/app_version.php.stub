@@ -1,0 +1,8 @@
+<?php
+
+return [
+    'version' => '0.0.0',
+    'commit_count' => 0,
+    'commit' => null,
+    'built_at' => null,
+];
