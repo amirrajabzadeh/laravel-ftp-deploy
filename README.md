@@ -23,7 +23,7 @@ For beginners, make sure you have [Node.js](https://nodejs.org/) installed (vers
 
 1. Clone or download this repository to your system:
    ```bash
-   git clone https://github.com/yourusername/laravel-ftp-deploy.git
+   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
    cd laravel-ftp-deploy
    ```
 2. Install the tool dependencies:
@@ -96,7 +96,7 @@ Stellen Sie sicher, dass [Node.js](https://nodejs.org/) (Version 18 oder höher)
 
 1. Klonen oder laden Sie dieses Repository auf Ihren Computer herunter:
    ```bash
-   git clone https://github.com/yourusername/laravel-ftp-deploy.git
+   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
    cd laravel-ftp-deploy
    ```
 2. Installieren Sie die Abhängigkeiten:
@@ -168,7 +168,7 @@ laravel-ftp-deploy deploy --yes              # Abfragen automatisch mit "Ja" bea
 
 1. ابتدا این ریپازیتوری را دانلود کنید یا شبیه‌سازی (Clone) کنید:
    ```bash
-   git clone https://github.com/yourusername/laravel-ftp-deploy.git
+   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
    cd laravel-ftp-deploy
    ```
 2. وابستگی‌های پروژه را نصب کنید:
