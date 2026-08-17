@@ -1,6 +1,6 @@
 # laravel-ftp-deploy
 
-[English](#english) | [Deutsch](#deutsch) | [فارسی](#persian)
+[English](#english) | [Deutsch](#deutsch) | [فارسی](#persian-فارسی)
 
 ---
 
