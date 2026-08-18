@@ -17,7 +17,7 @@ export function acquireLock(cwd) {
 
         if (pidAlive && !stale) {
             throw new Error(
-                `دیپلوی دیگری در حال اجراست (PID: ${existing.pid} از ${new Date(existing.timestamp).toLocaleString()}). در صورت یقین به پایان آن، فایل ${file} را حذف کنید.`
+                `Another deployment is running (PID: ${existing.pid} since ${new Date(existing.timestamp).toLocaleString()}). If you are sure it is finished, delete the file ${file}.`
             );
         }
         // قفل قدیمی/مرده: بازنویسی می‌شود

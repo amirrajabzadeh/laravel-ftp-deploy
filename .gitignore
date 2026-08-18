@@ -1,3 +1,4 @@
 node_modules/
 .last_deployed
 deploy.config.json
+.claude/

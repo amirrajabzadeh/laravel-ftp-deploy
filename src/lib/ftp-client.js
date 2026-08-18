@@ -3,11 +3,20 @@ import { Client } from 'basic-ftp';
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 1000;
 
+function cleanHost(host) {
+    if (!host) return '';
+    let cleaned = host.trim();
+    cleaned = cleaned.replace(/^[^:]+:\/\//, '');
+    cleaned = cleaned.split('/')[0];
+    cleaned = cleaned.split(':')[0];
+    return cleaned;
+}
+
 export class FtpClient {
     constructor({ host, port, user, password, secure }) {
         this.client = new Client();
         this.client.ftp.verbose = false;
-        this.host = host;
+        this.host = cleanHost(host);
         this.port = port || 21;
         this.user = user;
         this.password = password;

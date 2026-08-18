@@ -1,5 +1,5 @@
 {
-  "$comment": "این فایل نمونه است — مقادیر FTP را در deploy.config.json (git-ignored) وارد کنید",
+  "$comment": "This is a template file - enter FTP credentials in deploy.config.json (git-ignored)",
   "ftp": {
     "host": "",
     "port": 21,
@@ -8,8 +8,8 @@
     "secure": true
   },
   "remote": {
-    "root": "/arak",
-    "public": "/arak.svcyar.ir"
+    "root": "/test",
+    "public": "/public_html"
   },
   "local": {
     "publicDir": "public"
@@ -25,6 +25,7 @@
     "storage/framework/**",
     "tests/**",
     "*.map",
+    ".claude/**",
     "docs/**"
   ],
   "versionFile": {

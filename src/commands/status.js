@@ -8,38 +8,38 @@ export async function statusCommand() {
     const cwd = process.cwd();
     try {
         if (!isGitRepo(cwd)) {
-            throw new Error('پوشه جاری یک مخزن گیت نیست.');
+            throw new Error('Current directory is not a git repository.');
         }
 
         const config = loadConfig(cwd);
         const head = currentHead(cwd);
         const lastHash = lastDeployedHash(cwd);
 
-        Logger.step('وضعیت دیپلوی:');
-        Logger.info(`کامیت فعلی: ${head.slice(0, 7)} (${head})`);
+        Logger.step('Deployment status:');
+        Logger.info(`Current commit: ${head.slice(0, 7)} (${head})`);
         Logger.info(
             lastHash
-                ? `آخرین دیپلوی: ${lastHash.slice(0, 7)} (${lastHash})`
-                : 'آخرین دیپلوی: هیچ (اولین دیپلوی کامل خواهد بود)'
+                ? `Last deploy: ${lastHash.slice(0, 7)} (${lastHash})`
+                : 'Last deploy: None (first deploy will be a full upload)'
         );
 
         const versionInfo = computeAppVersion({ cwd, format: config.versionFile.format });
-        Logger.info(`نسخه آینده: ${versionInfo.version}`);
+        Logger.info(`Future version: ${versionInfo.version}`);
 
         const plan = buildFilePlan({ cwd, config });
         if (plan.noChanges) {
-            Logger.success('هیچ تغییری نسبت به آخرین دیپلوی وجود ندارد.');
+            Logger.success('No changes since last deployment.');
             return;
         }
 
-        Logger.info(`فایل‌های آپلودی: ${plan.files.length}`);
+        Logger.info(`Upload files: ${plan.files.length}`);
         for (const f of plan.files) {
             const routed = routePath({ localFile: f, config });
             Logger.file(routed.remotePath, 'upload');
         }
 
         if (plan.deletions.length > 0) {
-            Logger.warn(`فایل‌های حذف‌شده لوکال (${plan.deletions.length}) — فقط برای آگاهی:`);
+            Logger.warn(`Local deleted files (${plan.deletions.length}) — for awareness only:`);
             for (const d of plan.deletions) {
                 Logger.file(deletionRemotePath({ localFile: d, config }), 'delete');
             }
@@ -48,7 +48,7 @@ export async function statusCommand() {
         if (err instanceof ConfigError) {
             Logger.error(err.message);
         } else {
-            Logger.error(`خطا: ${err.message}`);
+            Logger.error(`Error: ${err.message}`);
         }
         process.exitCode = 1;
     }

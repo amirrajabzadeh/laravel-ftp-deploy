@@ -13,6 +13,7 @@ const ALWAYS_EXCLUDED = [
     '.last_deployed',
     '.laravel-ftp-deploy/**',
     '.git/**',
+    '.claude/**',
 ];
 
 function getDefaultConfig() {
@@ -54,8 +55,8 @@ export function configTemplate() {
             secure: true,
         },
         remote: {
-            root: '/arak',
-            public: '/arak.svcyar.ir',
+            root: '/test',
+            public: '/public_html',
         },
         local: {
             publicDir: 'public',
@@ -72,6 +73,7 @@ export function configTemplate() {
             'storage/logs/**',
             'storage/framework/**',
             '.git/**',
+            '.claude/**',
             'tests/**',
             '*.map',
         ],
@@ -86,7 +88,7 @@ export function loadConfig(cwd) {
     const configPath = path.join(cwd, 'deploy.config.json');
     if (!fs.existsSync(configPath)) {
         throw new ConfigError(
-            'deploy.config.json یافت نشد. ابتدا دستور `laravel-ftp-deploy init` را در ریشه پروژه اجرا کنید.'
+            'deploy.config.json not found. Run `laravel-ftp-deploy init` in the project root first.'
         );
     }
 
@@ -94,7 +96,7 @@ export function loadConfig(cwd) {
     try {
         raw = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     } catch (err) {
-        throw new ConfigError(`خطا در خواندن deploy.config.json: ${err.message}`);
+        throw new ConfigError(`Error reading deploy.config.json: ${err.message}`);
     }
 
     const defaults = getDefaultConfig();
@@ -115,16 +117,16 @@ export function loadConfig(cwd) {
 
 function validate(config) {
     if (!config.ftp.host) {
-        throw new ConfigError('آدرس FTP (ftp.host) در deploy.config.json تنظیم نشده است.');
+        throw new ConfigError('FTP host (ftp.host) is not configured in deploy.config.json.');
     }
     if (!config.ftp.user) {
-        throw new ConfigError('نام کاربری FTP (ftp.user) در deploy.config.json تنظیم نشده است.');
+        throw new ConfigError('FTP user (ftp.user) is not configured in deploy.config.json.');
     }
     if (!config.remote.root) {
-        throw new ConfigError('مسیر ریموت ریشه (remote.root) تنظیم نشده است.');
+        throw new ConfigError('Remote root path (remote.root) is not configured.');
     }
     if (!config.remote.public) {
-        throw new ConfigError('مسیر ریموت پابلیک (remote.public) تنظیم نشده است.');
+        throw new ConfigError('Remote public path (remote.public) is not configured.');
     }
 }
 

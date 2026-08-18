@@ -25,99 +25,99 @@ export async function deployCommand(options) {
 
     try {
         if (!isGitRepo(cwd)) {
-            throw new Error('پوشه جاری یک مخزن گیت نیست. این ابزار فقط روی پروژه‌های گیت کار می‌کند.');
+            throw new Error('Current directory is not a git repository. This tool only works on git projects.');
         }
 
         const config = loadConfig(cwd);
-        Logger.info('deploy.config.json خوانده شد.');
+        Logger.info('deploy.config.json loaded.');
 
         const releaseLock = acquireLock(cwd);
-        Logger.info('قفل دیپلوی گرفته شد.');
+        Logger.info('Acquired deployment lock.');
 
         try {
-            // 1) بیلد
+            // 1) build
             if (!skipBuild && !config.build.skip) {
-                Logger.step('اجرای دستور بیلد...');
+                Logger.step('Running build command...');
                 try {
                     execSync(config.build.command, { cwd, stdio: 'inherit' });
-                    Logger.success('بیلد با موفقیت انجام شد.');
+                    Logger.success('Build completed successfully.');
                 } catch {
-                    throw new Error('دستور بیلد با خطا مواجه شد. دیپلوی متوقف شد.');
+                    throw new Error('Build command failed. Deployment aborted.');
                 }
             } else {
-                Logger.warn('بیلد اجرا نشد (skip-build یا config.build.skip).');
+                Logger.warn('Build skipped (via --skip-build or config.build.skip).');
             }
 
-            // 2) نسخه از گیت
-            Logger.step('محاسبه نسخه از گیت...');
+            // 2) version from git
+            Logger.step('Calculating version from git...');
             const versionInfo = computeAppVersion({
                 cwd,
                 format: config.versionFile.format,
             });
-            Logger.info(`نسخه جدید: ${versionInfo.version}`);
+            Logger.info(`New version: ${versionInfo.version}`);
 
             const versionFilePath = writeVersionFile({ cwd, config, versionInfo });
-            Logger.success(`فایل نسخه به‌روزرسانی شد: ${path.relative(cwd, versionFilePath)}`);
+            Logger.success(`Version file updated: ${path.relative(cwd, versionFilePath)}`);
 
-            // 3) پلن فایل‌ها
-            Logger.step('تشخیص فایل‌های تغییریافته...');
+            // 3) file plan
+            Logger.step('Detecting changed files...');
             const plan = buildFilePlan({ cwd, config, forceUpload });
 
             if (plan.isFullUpload) {
                 Logger.warn(
                     forceUpload
-                        ? 'حالت --force-upload: همه فایل‌های ردیابی‌شده آپلود می‌شوند.'
-                        : 'اولین دیپلوی (یا .last_deployed موجود نیست): آپلود کامل انجام می‌شود.'
+                        ? '--force-upload active: uploading all tracked files.'
+                        : 'First deployment (or .last_deployed missing): performing full upload.'
                 );
             }
 
             if (plan.noChanges) {
-                Logger.info('هیچ تغییری نسبت به آخرین دیپلوی وجود ندارد.');
+                Logger.info('No changes since last deployment.');
             }
 
-            // فایل نسخه همیشه در پلن است
+            // version file must always be uploaded
             const versionFileNormalized = config.versionFile.path.replace(/\\/g, '/');
             if (!plan.files.includes(versionFileNormalized)) {
                 plan.files.push(versionFileNormalized);
             }
 
-            // 4) مسیریابی
+            // 4) routing
             const uploads = plan.files.map((localFile) => routePath({ localFile, config }));
 
-            // 5) گزارش
-            Logger.step('برنامه آپلود:');
-            Logger.info(`تعداد فایل‌های آپلودی: ${uploads.length}`);
+            // 5) upload plan log
+            Logger.step('Upload plan:');
+            Logger.info(`Files to upload: ${uploads.length}`);
             for (const u of uploads) {
                 Logger.file(u.remotePath, 'upload');
             }
 
             if (plan.deletions.length > 0) {
-                Logger.warn(`فایل‌های حذف‌شده لوکال (${plan.deletions.length} مورد) — روی سرور حذف نشدند:`);
+                Logger.warn(`Local deleted files (${plan.deletions.length}) — not deleted on server:`);
                 for (const del of plan.deletions) {
                     Logger.file(deletionRemotePath({ localFile: del, config }), 'delete');
                 }
                 if (prune) {
-                    Logger.warn('--prune فعال شد: این فایل‌ها از روی سرور حذف خواهند شد.');
+                    Logger.warn('--prune active: these files will be deleted from the server.');
                 }
             }
 
             if (dryRun) {
-                Logger.warn('حالت خشک (--dry-run): اتصال به FTP انجام نشد.');
-                Logger.info('برای اجرای واقعی: laravel-ftp-deploy deploy');
+                Logger.warn('Dry run mode (--dry-run): FTP connection skipped.');
+                Logger.info('For live deployment, run: laravel-ftp-deploy deploy');
                 return;
             }
 
-            // 6) تأیید در صورت آپلود کامل
+            // 6) confirmation prompt
             if (plan.isFullUpload && uploads.length > 0 && !yes) {
-                const ok = await confirm('این یک آپلود کامل است. ادامه می‌دهید؟');
+                const ok = await confirm('This is a full upload. Do you want to proceed?');
                 if (!ok) {
-                    Logger.warn('دیپلوی توسط کاربر لغو شد.');
+                    Logger.warn('Deployment cancelled by user.');
                     return;
                 }
             }
 
-            // 7) آپلود
-            Logger.step('اتصال به FTP و آپلود...');
+            // 7) upload
+            Logger.step('Connecting to FTP and uploading...');
             const head = currentHead(cwd);
             let uploadedCount = 0;
             const failed = [];
@@ -125,18 +125,39 @@ export async function deployCommand(options) {
             await withFtpClient(config, async (ftp) => {
                 for (const u of uploads) {
                     try {
-                        await ftp.uploadFile(u);
+                        const localIndexPhp = path.join(cwd, config.local.publicDir, 'index.php');
+                        if (path.resolve(u.localPath) === path.resolve(localIndexPhp)) {
+                            // Intercept, calculate relative path, rewrite and upload via stream
+                            const fs = await import('node:fs');
+                            const { posix: pathPosix } = await import('node:path');
+                            const { Readable } = await import('node:stream');
+
+                            const originalContent = fs.readFileSync(u.localPath, 'utf-8');
+                            const rel = pathPosix.relative(config.remote.public, config.remote.root);
+                            const relativePath = rel ? rel : '..';
+
+                            const rewrittenContent = originalContent.replace(
+                                /__DIR__\s*\.\s*(['"])\.\.\//g,
+                                `__DIR__ . $1${relativePath}/`
+                            );
+
+                            const stream = Readable.from([rewrittenContent]);
+                            await ftp.client.ensureDir(u.remoteDir);
+                            await ftp.client.uploadFrom(stream, u.remotePath);
+                        } else {
+                            await ftp.uploadFile(u);
+                        }
                         uploadedCount++;
                         process.stdout.write(`\r  ↑ ${uploadedCount}/${uploads.length} ${u.remotePath}          `);
                     } catch (err) {
                         failed.push({ path: u.remotePath, error: err.message });
-                        Logger.error(`شکست در آپلود ${u.remotePath}: ${err.message}`);
+                        Logger.error(`Upload failed for ${u.remotePath}: ${err.message}`);
                     }
                 }
                 process.stdout.write('\n');
 
                 if (prune && plan.deletions.length > 0) {
-                    Logger.step('حذف فایل‌های حذف‌شده از سرور (--prune)...');
+                    Logger.step('Deleting removed files from server (--prune)...');
                     for (const del of plan.deletions) {
                         const remote = deletionRemotePath({ localFile: del, config });
                         try {
@@ -149,18 +170,18 @@ export async function deployCommand(options) {
                 }
             });
 
-            // 8) نتیجه
+            // 8) result
             if (failed.length > 0) {
-                Logger.error(`دیپلوی ناقص: ${uploadedCount} فایل موفق، ${failed.length} فایل ناموفق.`);
+                Logger.error(`Partial deployment: ${uploadedCount} files succeeded, ${failed.length} files failed.`);
                 for (const f of failed) {
                     Logger.error(`  ${f.path}: ${f.error}`);
                 }
-                Logger.warn('.last_deployed به‌روزرسانی نشد؛ اجرای بعدی از همان نقطه تلاش می‌کند.');
+                Logger.warn('.last_deployed was not updated; next run will retry from this state.');
             } else {
                 saveLastDeployed(cwd, head);
-                Logger.success(`دیپلوی کامل شد: ${uploadedCount} فایل آپلود شد.`);
-                Logger.success(`نسخه: ${versionInfo.version} — کامیت: ${head.slice(0, 7)}`);
-                Logger.success('.last_deployed به‌روزرسانی شد.');
+                Logger.success(`Deployment completed: ${uploadedCount} files uploaded.`);
+                Logger.success(`Version: ${versionInfo.version} — Commit: ${head.slice(0, 7)}`);
+                Logger.success('.last_deployed updated.');
             }
         } finally {
             releaseLock();
@@ -169,7 +190,7 @@ export async function deployCommand(options) {
         if (err instanceof ConfigError) {
             Logger.error(err.message);
         } else {
-            Logger.error(`خطا: ${err.message}`);
+            Logger.error(`Error: ${err.message}`);
         }
         process.exitCode = 1;
     }
