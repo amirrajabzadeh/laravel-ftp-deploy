@@ -1,7 +1,14 @@
 import { Client } from 'basic-ftp';
+import { Readable } from 'node:stream';
 
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 1000;
+const MAX_RETRIES = 5;
+const RETRY_DELAY_MS = 1500;
+const NEW_DIR_SETTLE_MS = 300;
+const THROTTLE_MS = 50;
+// This host (behind a proxy in front of the real FTP server) hard-kills the control
+// connection ~60s after it was opened, no matter how active it is. Reconnect proactively
+// a bit before that wall instead of reacting to the ECONNRESET it causes mid-upload.
+const SESSION_MAX_MS = 45000;
 
 function cleanHost(host) {
     if (!host) return '';
@@ -14,13 +21,14 @@ function cleanHost(host) {
 
 export class FtpClient {
     constructor({ host, port, user, password, secure }) {
-        this.client = new Client();
+        this.client = new Client(180000, { allowSeparateTransferHost: true });
         this.client.ftp.verbose = false;
         this.host = cleanHost(host);
         this.port = port || 21;
         this.user = user;
         this.password = password;
         this.secure = secure === true;
+        this.ensuredDirs = new Set();
     }
 
     async connect() {
@@ -32,24 +40,47 @@ export class FtpClient {
             secure: this.secure,
             secureOptions: this.secure ? { rejectUnauthorized: false } : undefined,
         });
+        this.sessionStartedAt = Date.now();
+    }
+
+    async reconnect() {
+        try {
+            await this.client.close();
+        } catch {}
+        this.client = new Client(180000, { allowSeparateTransferHost: true });
+        this.client.ftp.verbose = false;
+        await this.connect();
     }
 
     async uploadFile({ localPath, remoteDir, remotePath }) {
+        return this._uploadWithRetry(remoteDir, remotePath, () => localPath);
+    }
+
+    async uploadContent({ content, remoteDir, remotePath }) {
+        return this._uploadWithRetry(remoteDir, remotePath, () => Readable.from([content]));
+    }
+
+    async _uploadWithRetry(remoteDir, remotePath, getSource) {
         let lastError;
         for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
-                await this.client.ensureDir(remoteDir);
-                await this.client.uploadFrom(localPath, remotePath);
+                if (Date.now() - this.sessionStartedAt > SESSION_MAX_MS) {
+                    await this.reconnect();
+                }
+                if (!this.ensuredDirs.has(remoteDir)) {
+                    await this.client.ensureDir(remoteDir);
+                    this.ensuredDirs.add(remoteDir);
+                    await new Promise((resolve) => setTimeout(resolve, NEW_DIR_SETTLE_MS));
+                }
+                await this.client.uploadFrom(getSource(), remotePath);
+                await new Promise((resolve) => setTimeout(resolve, THROTTLE_MS));
                 return;
             } catch (err) {
                 lastError = err;
+                this.ensuredDirs.delete(remoteDir);
                 if (attempt < MAX_RETRIES) {
                     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * attempt));
-                    // تلاش دوباره با اتصال جدید
-                    try {
-                        await this.client.close();
-                    } catch {}
-                    await this.connect();
+                    await this.reconnect();
                 }
             }
         }

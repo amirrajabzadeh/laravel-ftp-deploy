@@ -126,24 +126,39 @@ export async function deployCommand(options) {
                 for (const u of uploads) {
                     try {
                         const localIndexPhp = path.join(cwd, config.local.publicDir, 'index.php');
-                        if (path.resolve(u.localPath) === path.resolve(localIndexPhp)) {
+                        if (path.resolve(u.localPath).replace(/\\/g, '/') === path.resolve(localIndexPhp).replace(/\\/g, '/')) {
                             // Intercept, calculate relative path, rewrite and upload via stream
                             const fs = await import('node:fs');
                             const { posix: pathPosix } = await import('node:path');
-                            const { Readable } = await import('node:stream');
 
                             const originalContent = fs.readFileSync(u.localPath, 'utf-8');
-                            const rel = pathPosix.relative(config.remote.public, config.remote.root);
-                            const relativePath = rel ? rel : '..';
 
+                            // Get relative path between public and root remotes (e.g. from /public_html to /arak is ../arak)
+                            let rel = pathPosix.relative(config.remote.public, config.remote.root);
+                            if (!rel) {
+                                rel = '..';
+                            }
+
+                            // Match __DIR__.'/../ and change to __DIR__.'/../arak/
                             const rewrittenContent = originalContent.replace(
-                                /__DIR__\s*\.\s*(['"])\.\.\//g,
-                                `__DIR__ . $1${relativePath}/`
+                                /__DIR__\s*\.\s*(['"])\/\.\.\/\1/g,
+                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
+                            ).replace(
+                                /__DIR__\s*\.\s*(['"])\.\.\/\1/g,
+                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
+                            ).replace(
+                                /__DIR__\s*\.\s*(['"])\/\.\.\1/g,
+                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
+                            ).replace(
+                                /__DIR__\s*\.\s*(['"])\.\.\1/g,
+                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
                             );
 
-                            const stream = Readable.from([rewrittenContent]);
-                            await ftp.client.ensureDir(u.remoteDir);
-                            await ftp.client.uploadFrom(stream, u.remotePath);
+                            await ftp.uploadContent({
+                                content: rewrittenContent,
+                                remoteDir: u.remoteDir,
+                                remotePath: u.remotePath,
+                            });
                         } else {
                             await ftp.uploadFile(u);
                         }

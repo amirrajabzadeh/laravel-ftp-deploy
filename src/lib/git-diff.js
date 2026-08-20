@@ -25,13 +25,13 @@ export function gitShortHash(cwd, length = 7) {
 }
 
 export function trackedFiles(cwd) {
-    return execSync('git ls-files', { cwd, encoding: 'utf-8' })
+    return execSync('git -c core.quotepath=false ls-files', { cwd, encoding: 'utf-8' })
         .split('\n')
         .filter(Boolean);
 }
 
 export function diffFiles(cwd, fromHash, toHash = 'HEAD') {
-    return execSync(`git diff --name-status ${fromHash} ${toHash}`, { cwd, encoding: 'utf-8' })
+    return execSync(`git -c core.quotepath=false diff --name-status ${fromHash} ${toHash}`, { cwd, encoding: 'utf-8' })
         .split('\n')
         .filter(Boolean)
         .map((line) => {

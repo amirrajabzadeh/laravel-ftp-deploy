@@ -9,17 +9,19 @@ export function routePath({ localFile, config }) {
     if (normalized === publicDir || normalized.startsWith(publicDir + '/')) {
         // فایل در پوشه public → حذف پیشوند و ارسال به remote.public
         const relative = normalized.slice(publicDir.length).replace(/^\/+/, '');
+        const remotePath = joinRemote(config.remote.public, relative);
         return {
-            remoteDir: config.remote.public,
-            remotePath: joinRemote(config.remote.public, relative),
+            remoteDir: path.posix.dirname(remotePath),
+            remotePath,
             localPath: path.join(process.cwd(), normalized),
         };
     }
 
     // سایر فایل‌ها → remote.root
+    const remotePath = joinRemote(config.remote.root, normalized);
     return {
-        remoteDir: config.remote.root,
-        remotePath: joinRemote(config.remote.root, normalized),
+        remoteDir: path.posix.dirname(remotePath),
+        remotePath,
         localPath: path.join(process.cwd(), normalized),
     };
 }

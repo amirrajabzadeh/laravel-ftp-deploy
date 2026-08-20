@@ -34,13 +34,13 @@ test('isExcluded: always excludes .env and config', () => {
 
 test('routePath: public file → remote.public, prefix stripped', () => {
     const r = routePath({ localFile: 'public/build/manifest.json', config: CONFIG });
-    assert.equal(r.remoteDir, '/arak.svcyar.ir');
+    assert.equal(r.remoteDir, '/arak.svcyar.ir/build');
     assert.equal(r.remotePath, '/arak.svcyar.ir/build/manifest.json');
 });
 
 test('routePath: root file → remote.root', () => {
     const r = routePath({ localFile: 'app/Http/Controllers/LoginController.php', config: CONFIG });
-    assert.equal(r.remoteDir, '/arak');
+    assert.equal(r.remoteDir, '/arak/app/Http/Controllers');
     assert.equal(r.remotePath, '/arak/app/Http/Controllers/LoginController.php');
 });
 
