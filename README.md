@@ -1,5 +1,9 @@
 # laravel-ftp-deploy
 
+[![npm version](https://img.shields.io/npm/v/laravel-ftp-deploy.svg)](https://www.npmjs.com/package/laravel-ftp-deploy)
+[![npm downloads](https://img.shields.io/npm/dm/laravel-ftp-deploy.svg)](https://www.npmjs.com/package/laravel-ftp-deploy)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
+
 [English](#english) | [Deutsch](#deutsch) | [فارسی](#persian-فارسی)
 
 ---
@@ -19,22 +23,17 @@ Smart CLI tool to deploy Laravel applications to shared hosting via FTP/FTPS wit
 
 ### Installation
 
-For beginners, make sure you have [Node.js](https://nodejs.org/) installed (version 18 or higher).
+Make sure you have [Node.js](https://nodejs.org/) installed (version 18 or higher).
 
-1. Clone or download this repository to your system:
-   ```bash
-   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
-   cd laravel-ftp-deploy
-   ```
-2. Install the tool dependencies:
-   ```bash
-   npm install
-   ```
-3. Link the CLI tool globally to your system:
-   ```bash
-   npm link
-   ```
-Now, the command `laravel-ftp-deploy` is available globally in your terminal.
+Install the tool globally so you can use it in all your projects:
+
+```bash
+npm install -g laravel-ftp-deploy
+```
+
+After installation, the `laravel-ftp-deploy` command is available globally in your terminal.
+
+**No login required** — the FTP credentials you provide in `deploy.config.json` are used securely per-project.
 
 ### Usage Guide
 
@@ -54,7 +53,6 @@ Navigate to your Laravel project root directory:
      "build": { "command": "npm run build", "skip": false },
      "exclude": ["node_modules/**", "vendor/**", "storage/logs/**"],
      "versionFile": { "path": "config/app_version.php", "format": "1.0.{commitCount}" }
-     "ponytail: config template for simple setups"
    }
    ```
    *Note: `remote.root` is where main Laravel directories reside. `remote.public` is where your frontend assets (the `public/` directory contents) go.*
@@ -94,20 +92,15 @@ Intelligentes CLI-Tool für die Bereitstellung (Deployment) von Laravel-Anwendun
 
 Stellen Sie sicher, dass [Node.js](https://nodejs.org/) (Version 18 oder höher) installiert ist.
 
-1. Klonen oder laden Sie dieses Repository auf Ihren Computer herunter:
-   ```bash
-   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
-   cd laravel-ftp-deploy
-   ```
-2. Installieren Sie die Abhängigkeiten:
-   ```bash
-   npm install
-   ```
-3. Registrieren Sie das CLI-Tool global auf Ihrem System:
-   ```bash
-   npm link
-   ```
-Jetzt steht Ihnen der Befehl `laravel-ftp-deploy` überall in Ihrem Terminal zur Verfügung.
+Installieren Sie das Tool global, damit Sie es in allen Ihren Projekten verwenden können:
+
+```bash
+npm install -g laravel-ftp-deploy
+```
+
+Nach der Installation ist der Befehl `laravel-ftp-deploy` überall in Ihrem Terminal verfügbar.
+
+**Keine Anmeldung erforderlich** — Die FTP-Zugangsdaten, die Sie in `deploy.config.json` angeben, werden sicher pro Projekt verwendet.
 
 ### Bedienungsanleitung
 
@@ -166,20 +159,15 @@ laravel-ftp-deploy deploy --yes              # Abfragen automatisch mit "Ja" bea
 
 ابتدا مطمئن شوید [Node.js](https://nodejs.org/) (نسخه ۱۸ یا بالاتر) روی سیستم شما نصب است.
 
-1. ابتدا این ریپازیتوری را دانلود کنید یا شبیه‌سازی (Clone) کنید:
-   ```bash
-   git clone https://github.com/amirrajabzadeh/laravel-ftp-deploy.git
-   cd laravel-ftp-deploy
-   ```
-2. وابستگی‌های پروژه را نصب کنید:
-   ```bash
-   npm install
-   ```
-3. ابزار را به صورت سراسری به سیستم خود لینک کنید:
-   ```bash
-   npm link
-   ```
-اکنون دستور `laravel-ftp-deploy` در خط فرمان سیستم شما از هر مسیری قابل اجراست.
+ابزار را به صورت سراسری (گلوبال) نصب کنید تا در همه پروژه‌هایتان در دسترس باشد:
+
+```bash
+npm install -g laravel-ftp-deploy
+```
+
+پس از نصب، دستور `laravel-ftp-deploy` در خط فرمان سیستم شما از هر مسیری قابل اجراست.
+
+**بدون نیاز به ثبت‌نام** — مشخصات FTP که در فایل `deploy.config.json` وارد می‌کنید، به‌صورت امن و جداگانه برای هر پروژه استفاده می‌شود.
 
 ### نحوه استفاده
 

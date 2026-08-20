@@ -1,6 +1,6 @@
 {
   "name": "laravel-ftp-deploy",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Smart CLI tool to deploy Laravel applications to shared hosting via FTP with automatic Git-based versioning",
   "type": "module",
   "bin": {
