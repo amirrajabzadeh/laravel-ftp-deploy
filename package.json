@@ -1,12 +1,17 @@
 {
   "name": "laravel-ftp-deploy",
-  "version": "1.0.0",
-  "description": "ابزار CLI هوشمند برای دیپلوی لاراول روی هاست اشتراکی از طریق FTP با نسخه‌گذاری خودکار از گیت",
+  "version": "1.1.0",
+  "description": "Smart CLI tool to deploy Laravel applications to shared hosting via FTP with automatic Git-based versioning",
   "type": "module",
   "bin": {
     "laravel-ftp-deploy": "./bin/cli.js"
   },
   "main": "src/index.js",
+  "files": [
+    "bin",
+    "src",
+    "templates"
+  ],
   "scripts": {
     "test": "node --test test/router.test.js"
   },
@@ -15,7 +20,10 @@
     "ftp",
     "deploy",
     "cli",
-    "versioning"
+    "versioning",
+    "shared-hosting",
+    "ftps",
+    "deployment"
   ],
   "license": "MIT",
   "dependencies": {
