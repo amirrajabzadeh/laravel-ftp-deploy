@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { loadConfig, ConfigError } from '../lib/config.js';
@@ -7,6 +8,7 @@ import { computeAppVersion, writeVersionFile } from '../lib/version.js';
 import { routePath, deletionRemotePath } from '../lib/router.js';
 import { withFtpClient } from '../lib/ftp-client.js';
 import { acquireLock } from '../lib/lock.js';
+import { rewriteIndexPhp } from '../lib/index-php.js';
 import { Logger } from '../lib/logger.js';
 
 function confirm(question) {
@@ -127,32 +129,10 @@ export async function deployCommand(options) {
                     try {
                         const localIndexPhp = path.join(cwd, config.local.publicDir, 'index.php');
                         if (path.resolve(u.localPath).replace(/\\/g, '/') === path.resolve(localIndexPhp).replace(/\\/g, '/')) {
-                            // Intercept, calculate relative path, rewrite and upload via stream
-                            const fs = await import('node:fs');
-                            const { posix: pathPosix } = await import('node:path');
-
+                            // Rewrite __DIR__.'/../' references so they point at remote.root,
+                            // then upload the rewritten copy — the local file is never touched.
                             const originalContent = fs.readFileSync(u.localPath, 'utf-8');
-
-                            // Get relative path between public and root remotes (e.g. from /public_html to /arak is ../arak)
-                            let rel = pathPosix.relative(config.remote.public, config.remote.root);
-                            if (!rel) {
-                                rel = '..';
-                            }
-
-                            // Match __DIR__.'/../ and change to __DIR__.'/../arak/
-                            const rewrittenContent = originalContent.replace(
-                                /__DIR__\s*\.\s*(['"])\/\.\.\/\1/g,
-                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
-                            ).replace(
-                                /__DIR__\s*\.\s*(['"])\.\.\/\1/g,
-                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
-                            ).replace(
-                                /__DIR__\s*\.\s*(['"])\/\.\.\1/g,
-                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
-                            ).replace(
-                                /__DIR__\s*\.\s*(['"])\.\.\1/g,
-                                (match, quote) => `__DIR__ . ${quote}/${rel}/${quote}`
-                            );
+                            const rewrittenContent = rewriteIndexPhp(originalContent, config);
 
                             await ftp.uploadContent({
                                 content: rewrittenContent,

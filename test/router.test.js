@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matchesPattern, isExcluded } from '../src/lib/config.js';
 import { routePath, deletionRemotePath } from '../src/lib/router.js';
+import { rewriteIndexPhp } from '../src/lib/index-php.js';
 
 const CONFIG = {
     local: { publicDir: 'public' },
@@ -66,4 +67,18 @@ test('deletionRemotePath: root delete', () => {
 test('routePath: windows backslash normalized', () => {
     const r = routePath({ localFile: 'public\\build\\app.css', config: CONFIG });
     assert.equal(r.remotePath, '/arak.svcyar.ir/build/app.css');
+});
+
+test('rewriteIndexPhp: inserts remote.root into __DIR__ /../ references', () => {
+    const original = `<?php
+if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
+    require $maintenance;
+}
+require __DIR__.'/../vendor/autoload.php';
+$app = require_once __DIR__.'/../bootstrap/app.php';
+`;
+    const rewritten = rewriteIndexPhp(original, CONFIG);
+    assert.match(rewritten, /__DIR__ \. '\/\.\.\/arak\/storage\/framework\/maintenance\.php'/);
+    assert.match(rewritten, /__DIR__ \. '\/\.\.\/arak\/vendor\/autoload\.php'/);
+    assert.match(rewritten, /__DIR__ \. '\/\.\.\/arak\/bootstrap\/app\.php'/);
 });
