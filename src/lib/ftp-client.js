@@ -87,6 +87,16 @@ export class FtpClient {
         throw lastError;
     }
 
+    async clearDir(remotePath) {
+        try {
+            await this.client.cd(remotePath);
+            await this.client.clearWorkingDir();
+        } catch (err) {
+            const message = String(err?.message || '');
+            if (!message.includes('550')) throw err;
+        }
+    }
+
     async deleteFile(remotePath) {
         try {
             await this.client.remove(remotePath);

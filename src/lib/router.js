@@ -37,7 +37,7 @@ export function deletionRemotePath({ localFile, config }) {
     return joinRemote(config.remote.root, normalized);
 }
 
-function joinRemote(base, relative) {
+export function joinRemote(base, relative) {
     if (!relative) return base;
     const b = base.replace(/\/+$/, '');
     const r = relative.replace(/^\/+/, '');

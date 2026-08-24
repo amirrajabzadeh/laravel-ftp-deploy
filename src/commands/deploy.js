@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { loadConfig, ConfigError } from '../lib/config.js';
-import { buildFilePlan, saveLastDeployed, currentHead, isGitRepo } from '../lib/git-diff.js';
+import { buildFilePlan, saveLastDeployed, currentHead, isGitRepo, lastDeployedHash, diffFiles } from '../lib/git-diff.js';
 import { computeAppVersion, writeVersionFile } from '../lib/version.js';
-import { routePath, deletionRemotePath } from '../lib/router.js';
+import { routePath, deletionRemotePath, joinRemote } from '../lib/router.js';
 import { withFtpClient } from '../lib/ftp-client.js';
 import { acquireLock } from '../lib/lock.js';
 import { rewriteIndexPhp } from '../lib/index-php.js';
@@ -37,20 +37,58 @@ export async function deployCommand(options) {
         Logger.info('Acquired deployment lock.');
 
         try {
-            // 1) build
+            // 1) file plan (Detecting changes first)
+            Logger.step('Detecting changed files...');
+            const plan = buildFilePlan({ cwd, config, forceUpload });
+
+            if (plan.noChanges) {
+                Logger.success('No changes detected since last deployment. Everything is up to date.');
+                return;
+            }
+
+            if (plan.isFullUpload) {
+                Logger.warn(
+                    forceUpload
+                        ? '--force-upload active: uploading all tracked files.'
+                        : 'First deployment (or .last_deployed missing): performing full upload.'
+                );
+            }
+
+            // 2) build
             if (!skipBuild && !config.build.skip) {
-                Logger.step('Running build command...');
-                try {
-                    execSync(config.build.command, { cwd, stdio: 'inherit' });
-                    Logger.success('Build completed successfully.');
-                } catch {
-                    throw new Error('Build command failed. Deployment aborted.');
+                let runBuild = false;
+                if (plan.isFullUpload) {
+                    runBuild = true;
+                } else {
+                    const frontendPatterns = [
+                        /^resources\//,
+                        /^package\.json$/,
+                        /^package-lock\.json$/,
+                        /^vite\.config\.(js|ts)$/,
+                        /^tailwind\.config\.js$/,
+                        /^postcss\.config\.js$/
+                    ];
+                    runBuild = plan.files.some((file) =>
+                        frontendPatterns.some((pattern) => pattern.test(file))
+                    );
+                }
+
+                if (runBuild) {
+                    Logger.step('Running build command...');
+                    try {
+                        execSync(config.build.command, { cwd, stdio: 'inherit' });
+                        Logger.success('Build completed successfully.');
+                    } catch {
+                        throw new Error('Build command failed. Deployment aborted.');
+                    }
+                } else {
+                    Logger.info('No frontend changes detected. Skipping build.');
                 }
             } else {
                 Logger.warn('Build skipped (via --skip-build or config.build.skip).');
             }
 
-            // 2) version from git
+            // 3) version from git
             Logger.step('Calculating version from git...');
             const versionInfo = computeAppVersion({
                 cwd,
@@ -61,30 +99,41 @@ export async function deployCommand(options) {
             const versionFilePath = writeVersionFile({ cwd, config, versionInfo });
             Logger.success(`Version file updated: ${path.relative(cwd, versionFilePath)}`);
 
-            // 3) file plan
-            Logger.step('Detecting changed files...');
-            const plan = buildFilePlan({ cwd, config, forceUpload });
-
-            if (plan.isFullUpload) {
-                Logger.warn(
-                    forceUpload
-                        ? '--force-upload active: uploading all tracked files.'
-                        : 'First deployment (or .last_deployed missing): performing full upload.'
-                );
-            }
-
-            if (plan.noChanges) {
-                Logger.info('No changes since last deployment.');
-            }
-
             // version file must always be uploaded
             const versionFileNormalized = config.versionFile.path.replace(/\\/g, '/');
             if (!plan.files.includes(versionFileNormalized)) {
                 plan.files.push(versionFileNormalized);
             }
 
+            // build artifacts (e.g. public/build/) — not git-tracked, inject from disk
+            const buildDir = path.join(cwd, config.local.publicDir, 'build');
+            if (fs.existsSync(buildDir)) {
+                const buildFiles = fs.readdirSync(buildDir, { recursive: true })
+                    .map((f) => path.join(config.local.publicDir, 'build', f).replace(/\\/g, '/'))
+                    .filter((f) => fs.statSync(path.join(cwd, f)).isFile());
+                for (const bf of buildFiles) {
+                    if (!plan.files.includes(bf)) {
+                        plan.files.push(bf);
+                    }
+                }
+            }
+
             // 4) routing
-            const uploads = plan.files.map((localFile) => routePath({ localFile, config }));
+            const uploads = [];
+            for (const localFile of plan.files) {
+                uploads.push(routePath({ localFile, config }));
+
+                // اگر فایل بیلد بود، یک کپی هم به remote.root/public/build بفرستیم
+                const normalized = localFile.replace(/\\/g, '/');
+                if (normalized.startsWith(config.local.publicDir + '/build/')) {
+                    const rootRemotePath = joinRemote(config.remote.root, normalized);
+                    uploads.push({
+                        remoteDir: path.posix.dirname(rootRemotePath),
+                        remotePath: rootRemotePath,
+                        localPath: path.join(cwd, normalized),
+                    });
+                }
+            }
 
             // 5) upload plan log
             Logger.step('Upload plan:');
@@ -125,6 +174,24 @@ export async function deployCommand(options) {
             const failed = [];
 
             await withFtpClient(config, async (ftp) => {
+                // Clean old build assets before uploading new ones (Vite hashes change every build)
+                const hasBuildFiles = uploads.some((u) => u.remotePath.includes('/build/'));
+                if (hasBuildFiles) {
+                    const cleanDirs = [
+                        config.remote.public.replace(/\/+$/, '') + '/build',
+                        joinRemote(config.remote.root, config.local.publicDir + '/build')
+                    ];
+                    for (const dir of cleanDirs) {
+                        Logger.step(`Clearing old build assets: ${dir}`);
+                        try {
+                            await ftp.clearDir(dir);
+                            Logger.success(`Old build assets cleared: ${dir}`);
+                        } catch (err) {
+                            Logger.warn(`Could not clear build dir ${dir} (may not exist yet): ${err.message}`);
+                        }
+                    }
+                }
+
                 for (const u of uploads) {
                     try {
                         const localIndexPhp = path.join(cwd, config.local.publicDir, 'index.php');
